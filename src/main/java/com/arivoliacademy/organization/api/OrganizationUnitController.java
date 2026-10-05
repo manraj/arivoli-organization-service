@@ -2,6 +2,9 @@ package com.arivoliacademy.organization.api;
 
 import com.arivoliacademy.maan.core.api.ApiResponse;
 import com.arivoliacademy.maan.core.api.PageResponse;
+import com.arivoliacademy.maan.security.access.AccessGuard;
+import com.arivoliacademy.maan.security.annotation.RequireAccess;
+import com.arivoliacademy.maan.security.role.PlatformRoles;
 import com.arivoliacademy.maan.web.helper.ApiResponseHelper;
 import com.arivoliacademy.organization.application.OrganizationUnitService;
 import com.arivoliacademy.organization.config.OrganizationPermissions;
@@ -12,7 +15,6 @@ import com.arivoliacademy.organization.dto.response.OrganizationUnitTreeResponse
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,50 +30,129 @@ import java.util.List;
 public class OrganizationUnitController {
 
     private final OrganizationUnitService organizationUnitService;
+    private final AccessGuard accessGuard;
 
     @PostMapping("/v1/organization-units")
-    @PreAuthorize("hasAuthority('" + OrganizationPermissions.ORGANIZATION_UNIT_CREATE + "')")
+    @RequireAccess(
+            roles = {
+                    PlatformRoles.SUPER_ADMIN,
+                    PlatformRoles.TENANT_ADMIN,
+                    PlatformRoles.ORG_ADMIN,
+                    PlatformRoles.ORG_MANAGER
+            },
+            permissions = {OrganizationPermissions.ORGANIZATION_UNIT_CREATE}
+    )
     public ResponseEntity<ApiResponse<OrganizationUnitResponse>> create(
             @Valid @RequestBody CreateOrganizationUnitRequest request
     ) {
+        request.setTenantId(accessGuard.resolveTenantIdForWrite(request.getTenantId()));
+        accessGuard.requireOrganization(request.getOrganizationId());
         return ApiResponseHelper.created(organizationUnitService.create(request));
     }
 
     @GetMapping("/v1/organization-units/{id}")
-    @PreAuthorize("hasAuthority('" + OrganizationPermissions.ORGANIZATION_UNIT_VIEW + "')")
+    @RequireAccess(
+            roles = {
+                    PlatformRoles.SUPER_ADMIN,
+                    PlatformRoles.TENANT_ADMIN,
+                    PlatformRoles.ORG_ADMIN,
+                    PlatformRoles.ORG_UNIT_ADMIN,
+                    PlatformRoles.ORG_MANAGER,
+                    PlatformRoles.ECOM_ADMIN,
+                    PlatformRoles.ECOM_MANAGER,
+                    PlatformRoles.STAFF
+            },
+            permissions = {OrganizationPermissions.ORGANIZATION_UNIT_VIEW}
+    )
     public ApiResponse<OrganizationUnitResponse> get(@PathVariable String id) {
-        return ApiResponse.success(organizationUnitService.get(id));
+        OrganizationUnitResponse existing = organizationUnitService.get(id);
+        accessGuard.requireTenant(existing.getTenantId());
+        accessGuard.requireOrganization(existing.getOrganizationId());
+        accessGuard.requireOrganizationUnit(existing.getId());
+        return ApiResponse.success(existing);
     }
 
     @GetMapping("/v1/organization-units")
-    @PreAuthorize("hasAuthority('" + OrganizationPermissions.ORGANIZATION_UNIT_VIEW + "')")
+    @RequireAccess(
+            roles = {
+                    PlatformRoles.SUPER_ADMIN,
+                    PlatformRoles.TENANT_ADMIN,
+                    PlatformRoles.ORG_ADMIN,
+                    PlatformRoles.ORG_UNIT_ADMIN,
+                    PlatformRoles.ORG_MANAGER,
+                    PlatformRoles.ECOM_ADMIN,
+                    PlatformRoles.ECOM_MANAGER,
+                    PlatformRoles.STAFF
+            },
+            permissions = {OrganizationPermissions.ORGANIZATION_UNIT_VIEW}
+    )
     public ApiResponse<PageResponse<OrganizationUnitResponse>> list(
             @RequestParam(required = false) String organizationId,
             @RequestParam(required = false) String tenantId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        return ApiResponse.success(organizationUnitService.list(organizationId, tenantId, page, size));
+        String scopedTenant = accessGuard.resolveTenantFilter(tenantId);
+        return ApiResponse.success(organizationUnitService.list(organizationId, scopedTenant, page, size));
     }
 
     @PutMapping("/v1/organization-units/{id}")
-    @PreAuthorize("hasAuthority('" + OrganizationPermissions.ORGANIZATION_UNIT_UPDATE + "')")
+    @RequireAccess(
+            roles = {
+                    PlatformRoles.SUPER_ADMIN,
+                    PlatformRoles.TENANT_ADMIN,
+                    PlatformRoles.ORG_ADMIN,
+                    PlatformRoles.ORG_UNIT_ADMIN,
+                    PlatformRoles.ORG_MANAGER
+            },
+            permissions = {OrganizationPermissions.ORGANIZATION_UNIT_UPDATE}
+    )
     public ApiResponse<OrganizationUnitResponse> update(
             @PathVariable String id,
             @Valid @RequestBody UpdateOrganizationUnitRequest request
     ) {
+        OrganizationUnitResponse existing = organizationUnitService.get(id);
+        accessGuard.requireTenant(existing.getTenantId());
+        accessGuard.requireOrganization(existing.getOrganizationId());
+        accessGuard.requireOrganizationUnit(existing.getId());
         return ApiResponse.success(organizationUnitService.update(id, request));
     }
 
     @GetMapping("/v1/organizations/{organizationId}/units")
-    @PreAuthorize("hasAuthority('" + OrganizationPermissions.ORGANIZATION_UNIT_VIEW + "')")
+    @RequireAccess(
+            roles = {
+                    PlatformRoles.SUPER_ADMIN,
+                    PlatformRoles.TENANT_ADMIN,
+                    PlatformRoles.ORG_ADMIN,
+                    PlatformRoles.ORG_UNIT_ADMIN,
+                    PlatformRoles.ORG_MANAGER,
+                    PlatformRoles.ECOM_ADMIN,
+                    PlatformRoles.ECOM_MANAGER,
+                    PlatformRoles.STAFF
+            },
+            permissions = {OrganizationPermissions.ORGANIZATION_UNIT_VIEW}
+    )
     public ApiResponse<List<OrganizationUnitResponse>> listByOrganization(@PathVariable String organizationId) {
+        accessGuard.requireOrganization(organizationId);
         return ApiResponse.success(organizationUnitService.listByOrganization(organizationId));
     }
 
     @GetMapping("/v1/organizations/{organizationId}/units/tree")
-    @PreAuthorize("hasAuthority('" + OrganizationPermissions.ORGANIZATION_UNIT_VIEW + "')")
+    @RequireAccess(
+            roles = {
+                    PlatformRoles.SUPER_ADMIN,
+                    PlatformRoles.TENANT_ADMIN,
+                    PlatformRoles.ORG_ADMIN,
+                    PlatformRoles.ORG_UNIT_ADMIN,
+                    PlatformRoles.ORG_MANAGER,
+                    PlatformRoles.ECOM_ADMIN,
+                    PlatformRoles.ECOM_MANAGER,
+                    PlatformRoles.STAFF
+            },
+            permissions = {OrganizationPermissions.ORGANIZATION_UNIT_VIEW}
+    )
     public ApiResponse<List<OrganizationUnitTreeResponse>> tree(@PathVariable String organizationId) {
+        accessGuard.requireOrganization(organizationId);
         return ApiResponse.success(organizationUnitService.tree(organizationId));
     }
 }

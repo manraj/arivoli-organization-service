@@ -3,6 +3,9 @@ package com.arivoliacademy.organization.application;
 import com.arivoliacademy.maan.core.api.PageResponse;
 import com.arivoliacademy.maan.core.exception.ConflictException;
 import com.arivoliacademy.maan.core.exception.ResourceNotFoundException;
+import com.arivoliacademy.maan.security.context.CurrentUserContext;
+import com.arivoliacademy.maan.security.model.AuthenticatedUser;
+import com.arivoliacademy.maan.security.role.PlatformRoles;
 import com.arivoliacademy.organization.domain.entity.TenantEntity;
 import com.arivoliacademy.organization.domain.enums.TenantStatus;
 import com.arivoliacademy.organization.domain.repository.TenantRepository;
@@ -48,6 +51,30 @@ public class TenantService {
     @Transactional(readOnly = true)
     public PageResponse<TenantResponse> list(String tenantCode, TenantStatus status, String search, int page, int size) {
         Specification<TenantEntity> spec = buildSpec(tenantCode, status, search);
+        Page<TenantEntity> result = tenantRepository.findAll(spec, PageRequest.of(page, size));
+        return PageResponse.of(
+                result.getContent().stream().map(tenantMapper::toResponse).toList(),
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<TenantResponse> listScoped(String tenantCode, TenantStatus status, String search, int page, int size) {
+        AuthenticatedUser user = CurrentUserContext.getRequiredUser();
+        String scopedTenantId = null;
+        if (!user.hasRole(PlatformRoles.SUPER_ADMIN)) {
+            scopedTenantId = user.tenantId();
+            if (!StringUtils.hasText(scopedTenantId)) {
+                return PageResponse.of(java.util.List.of(), page, size, 0);
+            }
+        }
+        Specification<TenantEntity> spec = buildSpec(tenantCode, status, search);
+        if (StringUtils.hasText(scopedTenantId)) {
+            String tenantFilter = scopedTenantId;
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("id"), tenantFilter));
+        }
         Page<TenantEntity> result = tenantRepository.findAll(spec, PageRequest.of(page, size));
         return PageResponse.of(
                 result.getContent().stream().map(tenantMapper::toResponse).toList(),

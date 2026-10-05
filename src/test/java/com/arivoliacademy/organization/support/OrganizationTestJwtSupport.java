@@ -48,6 +48,10 @@ public final class OrganizationTestJwtSupport {
         ));
     }
 
+    public static String userToken() {
+        return token(randomAuthUserId(), Set.of("USER"), Set.of());
+    }
+
     private static String token(String authUserId, Set<String> roles, Set<String> permissions) {
         Instant now = Instant.now();
         return Jwts.builder()

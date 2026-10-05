@@ -59,6 +59,11 @@ public class OrganizationService {
 
     @Transactional(readOnly = true)
     public PageResponse<OrganizationResponse> list(String tenantId, OrganizationStatus status, String search, int page, int size) {
+        return listScoped(tenantId, status, search, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<OrganizationResponse> listScoped(String tenantId, OrganizationStatus status, String search, int page, int size) {
         Specification<OrganizationEntity> spec = (root, query, cb) -> {
             var predicates = cb.conjunction();
             if (StringUtils.hasText(tenantId)) {
