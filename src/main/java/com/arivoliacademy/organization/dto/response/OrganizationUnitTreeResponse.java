@@ -1,7 +1,6 @@
 package com.arivoliacademy.organization.dto.response;
 
 import com.arivoliacademy.organization.domain.enums.OrganizationUnitStatus;
-import com.arivoliacademy.organization.domain.enums.OrganizationUnitType;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -22,8 +21,9 @@ public class OrganizationUnitTreeResponse {
     private String parentUnitId;
     private String unitCode;
     private String name;
-    private OrganizationUnitType type;
+    private String type;
     private OrganizationUnitStatus status;
+    private String locationId;
 
     @Builder.Default
     private List<OrganizationUnitTreeResponse> children = new ArrayList<>();

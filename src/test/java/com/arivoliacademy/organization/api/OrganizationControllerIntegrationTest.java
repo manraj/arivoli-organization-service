@@ -13,6 +13,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -89,22 +90,58 @@ class OrganizationControllerIntegrationTest {
     }
 
     @Test
-    void selfParentRejected() throws Exception {
+    void typeOutsideTenantAllowedTypesRejected() throws Exception {
         String token = OrganizationTestJwtSupport.adminToken();
         String tenantId = createTenant(token, "ORG_T3");
-        String orgId = createOrganization(token, tenantId, "SELF", "Self Org");
 
-        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/v1/organizations/" + orgId)
+        mockMvc.perform(post("/v1/organizations")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {
-                                  "name": "Self Org",
-                                  "type": "COMPANY",
-                                  "parentOrganizationId": "%s"
-                                }
-                                """.formatted(orgId)))
+                                {"tenantId":"%s","organizationCode":"SHOP","name":"Shop","type":"STORE"}
+                                """.formatted(tenantId)))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void unitLevelTypeRejectedForOrganization() throws Exception {
+        String token = OrganizationTestJwtSupport.adminToken();
+        String tenantId = createTenant(token, "ORG_T4");
+        String orgId = createOrganization(token, tenantId, "LEVEL", "Level Org");
+
+        mockMvc.perform(put("/v1/organizations/" + orgId)
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Level Org","type":"TEAM"}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void storeTypeAllowedForGroceryTenant() throws Exception {
+        String token = OrganizationTestJwtSupport.adminToken();
+        MvcResult tenant = mockMvc.perform(post("/v1/tenants")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantCode":"ORG_T5","name":"Grocer","businessDomainCode":"grocery_retail"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.businessDomainCode").value("GROCERY_RETAIL"))
+                .andReturn();
+        String tenantId = objectMapper.readTree(tenant.getResponse().getContentAsString()).path("data").path("id").asText();
+
+        mockMvc.perform(post("/v1/organizations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"%s","organizationCode":"SHOP","name":"Shop","type":"store",
+                                 "attributes":{"gstNumber":"33ABCDE1234F1Z5"}}
+                                """.formatted(tenantId)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.type").value("STORE"))
+                .andExpect(jsonPath("$.data.attributes.gstNumber").value("33ABCDE1234F1Z5"));
     }
 
     private String createTenant(String token, String code) throws Exception {

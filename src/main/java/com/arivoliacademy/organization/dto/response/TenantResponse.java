@@ -21,6 +21,7 @@ public class TenantResponse {
     private TenantStatus status;
     private String timezone;
     private String defaultLocale;
+    private String businessDomainCode;
     private Instant createdDate;
     private Instant updatedDate;
     private Long version;

@@ -1,7 +1,6 @@
 package com.arivoliacademy.organization.domain.entity;
 
 import com.arivoliacademy.organization.domain.enums.OrganizationStatus;
-import com.arivoliacademy.organization.domain.enums.OrganizationType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EntityListeners;
@@ -18,6 +17,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedBy;
@@ -25,6 +26,7 @@ import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.Instant;
+import java.util.Map;
 
 @Entity
 @Table(
@@ -59,16 +61,15 @@ public class OrganizationEntity {
     @Column(name = "display_name", length = 200)
     private String displayName;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 30)
-    private OrganizationType type;
+    @Column(nullable = false, length = 40)
+    private String type;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private OrganizationStatus status;
 
-    @Column(name = "parent_organization_id", length = 36)
-    private String parentOrganizationId;
+    @JdbcTypeCode(SqlTypes.JSON)
+    private Map<String, Object> attributes;
 
     @CreatedBy
     @Column(name = "created_by", nullable = false, updatable = false, length = 100)

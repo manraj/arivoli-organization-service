@@ -18,4 +18,6 @@ public interface OrganizationUnitRepository extends JpaRepository<OrganizationUn
     boolean existsByOrganizationIdAndUnitCodeIgnoreCase(String organizationId, String unitCode);
 
     boolean existsByOrganizationIdAndUnitCodeIgnoreCaseAndIdNot(String organizationId, String unitCode, String id);
+
+    boolean existsByTenantIdAndType(String tenantId, String type);
 }

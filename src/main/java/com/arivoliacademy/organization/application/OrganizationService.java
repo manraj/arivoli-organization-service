@@ -1,10 +1,10 @@
 package com.arivoliacademy.organization.application;
 
 import com.arivoliacademy.maan.core.api.PageResponse;
-import com.arivoliacademy.maan.core.exception.BadRequestException;
 import com.arivoliacademy.maan.core.exception.ConflictException;
 import com.arivoliacademy.maan.core.exception.ResourceNotFoundException;
 import com.arivoliacademy.organization.domain.entity.OrganizationEntity;
+import com.arivoliacademy.organization.domain.enums.NodeLevel;
 import com.arivoliacademy.organization.domain.enums.OrganizationStatus;
 import com.arivoliacademy.organization.domain.repository.OrganizationRepository;
 import com.arivoliacademy.organization.dto.request.CreateOrganizationRequest;
@@ -30,6 +30,7 @@ public class OrganizationService {
     private final OrganizationRepository organizationRepository;
     private final OrganizationMapper organizationMapper;
     private final TenantService tenantService;
+    private final NodeTypeService nodeTypeService;
 
     @Transactional
     public OrganizationResponse create(CreateOrganizationRequest request) {
@@ -39,10 +40,11 @@ public class OrganizationService {
             throw new ConflictException("Organization code already exists for tenant: " + organizationCode);
         }
 
-        validateParent(request.getTenantId(), null, request.getParentOrganizationId());
+        String type = nodeTypeService.requireAllowedType(request.getTenantId(), request.getType(), NodeLevel.ORGANIZATION);
 
         OrganizationEntity entity = organizationMapper.toEntity(request);
         entity.setOrganizationCode(organizationCode);
+        entity.setType(type);
         entity.setStatus(request.getStatus() != null ? request.getStatus() : OrganizationStatus.ACTIVE);
         return organizationMapper.toResponse(organizationRepository.save(entity));
     }
@@ -113,8 +115,9 @@ public class OrganizationService {
     @Transactional
     public OrganizationResponse update(String id, UpdateOrganizationRequest request) {
         OrganizationEntity entity = requireById(id);
-        validateParent(entity.getTenantId(), entity.getId(), request.getParentOrganizationId());
+        String type = nodeTypeService.requireAllowedType(entity.getTenantId(), request.getType(), NodeLevel.ORGANIZATION);
         organizationMapper.updateEntity(request, entity);
+        entity.setType(type);
         return organizationMapper.toResponse(organizationRepository.save(entity));
     }
 
@@ -133,19 +136,5 @@ public class OrganizationService {
     public OrganizationEntity requireOrganization(String tenantId, String id) {
         return organizationRepository.findByTenantIdAndId(tenantId, id)
                 .orElseThrow(() -> new ResourceNotFoundException("Organization", id));
-    }
-
-    private void validateParent(String tenantId, String organizationId, String parentOrganizationId) {
-        if (!StringUtils.hasText(parentOrganizationId)) {
-            return;
-        }
-        if (organizationId != null && organizationId.equals(parentOrganizationId)) {
-            throw new BadRequestException("Organization cannot be its own parent");
-        }
-        OrganizationEntity parent = organizationRepository.findById(parentOrganizationId)
-                .orElseThrow(() -> new BadRequestException("Parent organization was not found"));
-        if (!tenantId.equals(parent.getTenantId())) {
-            throw new BadRequestException("Parent organization must belong to the same tenant");
-        }
     }
 }

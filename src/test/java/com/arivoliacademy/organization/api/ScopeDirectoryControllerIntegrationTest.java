@@ -36,7 +36,7 @@ class ScopeDirectoryControllerIntegrationTest {
                 {"tenantId":"%s","organizationCode":"DIR_ORG","name":"Directory Org","type":"COMPANY"}
                 """.formatted(tenantId));
         String unitId = create(adminToken, "/v1/organization-units", """
-                {"tenantId":"%s","organizationId":"%s","unitCode":"DIR_U1","name":"Main Store","type":"DIVISION"}
+                {"tenantId":"%s","organizationId":"%s","unitCode":"DIR_U1","name":"Main Store","type":"DEPARTMENT"}
                 """.formatted(tenantId, orgId));
 
         mockMvc.perform(post("/v1/scope-directory/lookup")

@@ -6,7 +6,9 @@ import com.arivoliacademy.maan.core.exception.ConflictException;
 import com.arivoliacademy.maan.core.exception.ResourceNotFoundException;
 import com.arivoliacademy.organization.domain.entity.OrganizationEntity;
 import com.arivoliacademy.organization.domain.entity.OrganizationUnitEntity;
+import com.arivoliacademy.organization.domain.enums.NodeLevel;
 import com.arivoliacademy.organization.domain.enums.OrganizationUnitStatus;
+import com.arivoliacademy.organization.domain.repository.LocationRepository;
 import com.arivoliacademy.organization.domain.repository.OrganizationUnitRepository;
 import com.arivoliacademy.organization.dto.request.CreateOrganizationUnitRequest;
 import com.arivoliacademy.organization.dto.request.UpdateOrganizationUnitRequest;
@@ -39,6 +41,8 @@ public class OrganizationUnitService {
     private final OrganizationUnitMapper organizationUnitMapper;
     private final OrganizationService organizationService;
     private final TenantService tenantService;
+    private final NodeTypeService nodeTypeService;
+    private final LocationRepository locationRepository;
 
     @Transactional
     public OrganizationUnitResponse create(CreateOrganizationUnitRequest request) {
@@ -54,9 +58,12 @@ public class OrganizationUnitService {
         }
 
         validateParentUnit(request.getOrganizationId(), null, request.getParentUnitId());
+        validateLocation(request.getOrganizationId(), request.getLocationId());
+        String type = nodeTypeService.requireAllowedType(request.getTenantId(), request.getType(), NodeLevel.ORGANIZATION_UNIT);
 
         OrganizationUnitEntity entity = organizationUnitMapper.toEntity(request);
         entity.setUnitCode(unitCode);
+        entity.setType(type);
         entity.setStatus(request.getStatus() != null ? request.getStatus() : OrganizationUnitStatus.ACTIVE);
         return organizationUnitMapper.toResponse(organizationUnitRepository.save(entity));
     }
@@ -109,7 +116,10 @@ public class OrganizationUnitService {
     public OrganizationUnitResponse update(String id, UpdateOrganizationUnitRequest request) {
         OrganizationUnitEntity entity = requireById(id);
         validateParentUnit(entity.getOrganizationId(), entity.getId(), request.getParentUnitId());
+        validateLocation(entity.getOrganizationId(), request.getLocationId());
+        String type = nodeTypeService.requireAllowedType(entity.getTenantId(), request.getType(), NodeLevel.ORGANIZATION_UNIT);
         organizationUnitMapper.updateEntity(request, entity);
+        entity.setType(type);
         return organizationUnitMapper.toResponse(organizationUnitRepository.save(entity));
     }
 
@@ -203,6 +213,18 @@ public class OrganizationUnitService {
                 .orElseThrow(() -> new BadRequestException("Parent organization unit was not found"));
         if (!organizationId.equals(parent.getOrganizationId())) {
             throw new BadRequestException("Parent unit must belong to the same organization");
+        }
+    }
+
+    private void validateLocation(String organizationId, String locationId) {
+        if (!StringUtils.hasText(locationId)) {
+            return;
+        }
+        boolean sameOrganization = locationRepository.findById(locationId)
+                .map(location -> organizationId.equals(location.getOrganizationId()))
+                .orElse(false);
+        if (!sameOrganization) {
+            throw new BadRequestException("Location must belong to the same organization");
         }
     }
 }

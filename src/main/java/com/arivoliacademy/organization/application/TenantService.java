@@ -29,6 +29,7 @@ public class TenantService {
 
     private final TenantRepository tenantRepository;
     private final TenantMapper tenantMapper;
+    private final NodeTypeService nodeTypeService;
 
     @Transactional
     public TenantResponse create(CreateTenantRequest request) {
@@ -37,10 +38,19 @@ public class TenantService {
             throw new ConflictException("Tenant code already exists: " + tenantCode);
         }
 
+        String businessDomainCode = nodeTypeService.requireBusinessDomain(
+                StringUtils.hasText(request.getBusinessDomainCode())
+                        ? request.getBusinessDomainCode()
+                        : NodeTypeService.DEFAULT_BUSINESS_DOMAIN
+        ).getCode();
+
         TenantEntity entity = tenantMapper.toEntity(request);
         entity.setTenantCode(tenantCode);
         entity.setStatus(request.getStatus() != null ? request.getStatus() : TenantStatus.ACTIVE);
-        return tenantMapper.toResponse(tenantRepository.save(entity));
+        entity.setBusinessDomainCode(businessDomainCode);
+        TenantEntity saved = tenantRepository.save(entity);
+        nodeTypeService.applyTemplate(saved.getId(), businessDomainCode);
+        return tenantMapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)

@@ -58,6 +58,9 @@ public class TenantEntity {
     @Column(name = "default_locale", length = 20)
     private String defaultLocale;
 
+    @Column(name = "business_domain_code", nullable = false, length = 40)
+    private String businessDomainCode;
+
     @CreatedBy
     @Column(name = "created_by", nullable = false, updatable = false, length = 100)
     private String createdBy;

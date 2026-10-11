@@ -13,6 +13,8 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+    placeholders:
+      json_type: JSON
 
 maan:
   security:

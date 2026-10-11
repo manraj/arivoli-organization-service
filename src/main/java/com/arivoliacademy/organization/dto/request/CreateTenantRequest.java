@@ -32,4 +32,7 @@ public class CreateTenantRequest {
 
     @Size(max = 20)
     private String defaultLocale;
+
+    @Size(max = 40)
+    private String businessDomainCode;
 }

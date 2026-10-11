@@ -1,14 +1,14 @@
 package com.arivoliacademy.organization.dto.request;
 
 import com.arivoliacademy.organization.domain.enums.OrganizationUnitStatus;
-import com.arivoliacademy.organization.domain.enums.OrganizationUnitType;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+
+import java.util.Map;
 
 @Data
 @Builder
@@ -32,8 +32,13 @@ public class CreateOrganizationUnitRequest {
     @Size(max = 150)
     private String name;
 
-    @NotNull
-    private OrganizationUnitType type;
+    @NotBlank
+    @Size(max = 40)
+    private String type;
 
     private OrganizationUnitStatus status;
+
+    private String locationId;
+
+    private Map<String, Object> attributes;
 }

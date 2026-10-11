@@ -129,7 +129,7 @@ class ActiveLevelListIntegrationTest {
     private String createUnit(String organizationId, String parentUnitId, String code) throws Exception {
         String parentJson = parentUnitId == null ? "null" : "\"" + parentUnitId + "\"";
         return create("/v1/organization-units", """
-                {"tenantId":"%s","organizationId":"%s","parentUnitId":%s,"unitCode":"%s","name":"%s","type":"BRANCH"}
+                {"tenantId":"%s","organizationId":"%s","parentUnitId":%s,"unitCode":"%s","name":"%s","type":"TEAM"}
                 """.formatted(tenantId, organizationId, parentJson, code, code));
     }
 

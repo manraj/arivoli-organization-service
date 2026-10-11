@@ -84,6 +84,61 @@ class OrganizationUnitControllerIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void typeOutsideTenantAllowedTypesRejected() throws Exception {
+        String token = OrganizationTestJwtSupport.adminToken();
+        String tenantId = createTenant(token, "UNIT_T3");
+        String orgId = createOrganization(token, tenantId, "UNIT_ORG3");
+
+        mockMvc.perform(post("/v1/organization-units")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"%s","organizationId":"%s","unitCode":"S1","name":"Dairy","type":"SECTION"}
+                                """.formatted(tenantId, orgId)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void unitLinksToLocationOfSameOrganizationOnly() throws Exception {
+        String token = OrganizationTestJwtSupport.adminToken();
+        String tenantId = createTenant(token, "UNIT_T4");
+        String orgA = createOrganization(token, tenantId, "LOC_ORG_A");
+        String orgB = createOrganization(token, tenantId, "LOC_ORG_B");
+        String locationInA = createLocation(token, tenantId, orgA, "SHOP_A");
+
+        mockMvc.perform(post("/v1/organization-units")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"%s","organizationId":"%s","unitCode":"T1","name":"Floor","type":"TEAM",
+                                 "locationId":"%s"}
+                                """.formatted(tenantId, orgA, locationInA)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.locationId").value(locationInA));
+
+        mockMvc.perform(post("/v1/organization-units")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"%s","organizationId":"%s","unitCode":"T2","name":"Floor","type":"TEAM",
+                                 "locationId":"%s"}
+                                """.formatted(tenantId, orgB, locationInA)))
+                .andExpect(status().isBadRequest());
+    }
+
+    private String createLocation(String token, String tenantId, String orgId, String code) throws Exception {
+        MvcResult result = mockMvc.perform(post("/v1/locations")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"tenantId":"%s","organizationId":"%s","locationCode":"%s","name":"%s","type":"STORE"}
+                                """.formatted(tenantId, orgId, code, code)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).path("data").path("id").asText();
+    }
+
     private String createTenant(String token, String code) throws Exception {
         MvcResult result = mockMvc.perform(post("/v1/tenants")
                         .header("Authorization", "Bearer " + token)
@@ -126,7 +181,7 @@ class OrganizationUnitControllerIntegrationTest {
                                   "parentUnitId": %s,
                                   "unitCode": "%s",
                                   "name": "%s",
-                                  "type": "DIVISION"
+                                  "type": "DEPARTMENT"
                                 }
                                 """.formatted(tenantId, orgId, parentJson, code, name)))
                 .andExpect(status().isCreated())
