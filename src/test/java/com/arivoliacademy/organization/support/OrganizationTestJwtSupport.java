@@ -52,11 +52,63 @@ public final class OrganizationTestJwtSupport {
         return token(randomAuthUserId(), Set.of("USER"), Set.of());
     }
 
+    /** A tenant admin working in {@code tenantId}, holding every application permission the seed gives that role. */
+    public static String tenantAdminToken(String tenantId) {
+        return token(randomAuthUserId(), Set.of("TENANT_ADMIN"), Set.of(
+                OrganizationPermissions.ORGANIZATION_TENANT_VIEW,
+                OrganizationPermissions.ORGANIZATION_APPLICATION_VIEW,
+                OrganizationPermissions.ORGANIZATION_APPLICATION_CREATE,
+                OrganizationPermissions.ORGANIZATION_APPLICATION_UPDATE
+        ), tenantId);
+    }
+
+    /** Store staff in {@code tenantId}: no organization permissions at all. */
+    public static String staffToken(String tenantId) {
+        return token(randomAuthUserId(), Set.of("STAFF"), Set.of(), tenantId);
+    }
+
+    /** An organization admin whose session is active at {@code organizationId}. */
+    public static String orgAdminToken(String tenantId, String organizationId) {
+        return activeLevelToken("ORG_ADMIN", tenantId, organizationId, null);
+    }
+
+    /** A store admin whose session is active at the store {@code organizationUnitId}. */
+    public static String storeAdminToken(String tenantId, String organizationId, String organizationUnitId) {
+        return activeLevelToken("ORG_UNIT_ADMIN", tenantId, organizationId, organizationUnitId);
+    }
+
+    private static String activeLevelToken(String role, String tenantId, String organizationId, String organizationUnitId) {
+        return token(randomAuthUserId(), Set.of(role), Set.of(
+                OrganizationPermissions.ORGANIZATION_VIEW,
+                OrganizationPermissions.ORGANIZATION_UNIT_VIEW,
+                OrganizationPermissions.ORGANIZATION_MEMBER_VIEW,
+                OrganizationPermissions.ORGANIZATION_LOCATION_VIEW
+        ), tenantId, organizationId, organizationUnitId);
+    }
+
     private static String token(String authUserId, Set<String> roles, Set<String> permissions) {
+        return token(authUserId, roles, permissions, null);
+    }
+
+    private static String token(String authUserId, Set<String> roles, Set<String> permissions, String tenantId) {
+        return token(authUserId, roles, permissions, tenantId, null, null);
+    }
+
+    private static String token(
+            String authUserId,
+            Set<String> roles,
+            Set<String> permissions,
+            String tenantId,
+            String organizationId,
+            String organizationUnitId
+    ) {
         Instant now = Instant.now();
         return Jwts.builder()
                 .issuer(ISSUER)
                 .subject(authUserId)
+                .claim(JwtClaimsExtractor.CLAIM_TENANT_ID, tenantId)
+                .claim(JwtClaimsExtractor.CLAIM_ORGANIZATION_ID, organizationId)
+                .claim(JwtClaimsExtractor.CLAIM_ORGANIZATION_UNIT_ID, organizationUnitId)
                 .claim(JwtClaimsExtractor.CLAIM_USERNAME, "user-" + authUserId.substring(0, 8))
                 .claim(JwtClaimsExtractor.CLAIM_EMAIL, authUserId + "@example.com")
                 .claim(JwtClaimsExtractor.CLAIM_DISPLAY_NAME, "Test Admin")

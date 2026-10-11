@@ -85,6 +85,15 @@ public class TenantApplicationService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<ApplicationCode> listEnabledCodes(String tenantId) {
+        return tenantApplicationRepository.findByTenantId(tenantId).stream()
+                .filter(application -> application.getStatus() == TenantApplicationStatus.ENABLED)
+                .map(TenantApplicationEntity::getApplicationCode)
+                .sorted()
+                .toList();
+    }
+
     private TenantApplicationEntity requireApplication(String id) {
         return tenantApplicationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("TenantApplication", id));

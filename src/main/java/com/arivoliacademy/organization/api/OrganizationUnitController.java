@@ -31,6 +31,7 @@ public class OrganizationUnitController {
 
     private final OrganizationUnitService organizationUnitService;
     private final AccessGuard accessGuard;
+    private final ActiveLevelFilter activeLevelFilter;
 
     @PostMapping("/v1/organization-units")
     @RequireAccess(
@@ -92,8 +93,14 @@ public class OrganizationUnitController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        String scopedTenant = accessGuard.resolveTenantFilter(tenantId);
-        return ApiResponse.success(organizationUnitService.list(organizationId, scopedTenant, page, size));
+        String scopedOrganization = activeLevelFilter.organizationId(organizationId);
+        return ApiResponse.success(organizationUnitService.list(
+                scopedOrganization,
+                activeLevelFilter.organizationUnitId(scopedOrganization),
+                activeLevelFilter.tenantId(tenantId),
+                page,
+                size
+        ));
     }
 
     @PutMapping("/v1/organization-units/{id}")
@@ -134,7 +141,11 @@ public class OrganizationUnitController {
     )
     public ApiResponse<List<OrganizationUnitResponse>> listByOrganization(@PathVariable String organizationId) {
         accessGuard.requireOrganization(organizationId);
-        return ApiResponse.success(organizationUnitService.listByOrganization(organizationId));
+        activeLevelFilter.requireWithinActiveOrganization(organizationId);
+        return ApiResponse.success(organizationUnitService.listByOrganization(
+                organizationId,
+                activeLevelFilter.organizationUnitId(organizationId)
+        ));
     }
 
     @GetMapping("/v1/organizations/{organizationId}/units/tree")
@@ -153,6 +164,10 @@ public class OrganizationUnitController {
     )
     public ApiResponse<List<OrganizationUnitTreeResponse>> tree(@PathVariable String organizationId) {
         accessGuard.requireOrganization(organizationId);
-        return ApiResponse.success(organizationUnitService.tree(organizationId));
+        activeLevelFilter.requireWithinActiveOrganization(organizationId);
+        return ApiResponse.success(organizationUnitService.tree(
+                organizationId,
+                activeLevelFilter.organizationUnitId(organizationId)
+        ));
     }
 }

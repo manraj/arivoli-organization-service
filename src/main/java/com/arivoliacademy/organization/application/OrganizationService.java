@@ -59,15 +59,25 @@ public class OrganizationService {
 
     @Transactional(readOnly = true)
     public PageResponse<OrganizationResponse> list(String tenantId, OrganizationStatus status, String search, int page, int size) {
-        return listScoped(tenantId, status, search, page, size);
+        return listScoped(tenantId, null, status, search, page, size);
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<OrganizationResponse> listScoped(String tenantId, OrganizationStatus status, String search, int page, int size) {
+    public PageResponse<OrganizationResponse> listScoped(
+            String tenantId,
+            String organizationId,
+            OrganizationStatus status,
+            String search,
+            int page,
+            int size
+    ) {
         Specification<OrganizationEntity> spec = (root, query, cb) -> {
             var predicates = cb.conjunction();
             if (StringUtils.hasText(tenantId)) {
                 predicates = cb.and(predicates, cb.equal(root.get("tenantId"), tenantId));
+            }
+            if (StringUtils.hasText(organizationId)) {
+                predicates = cb.and(predicates, cb.equal(root.get("id"), organizationId));
             }
             if (status != null) {
                 predicates = cb.and(predicates, cb.equal(root.get("status"), status));
@@ -92,9 +102,10 @@ public class OrganizationService {
     }
 
     @Transactional(readOnly = true)
-    public List<OrganizationResponse> listByTenant(String tenantId) {
+    public List<OrganizationResponse> listByTenant(String tenantId, String organizationId) {
         tenantService.requireTenant(tenantId);
         return organizationRepository.findByTenantId(tenantId).stream()
+                .filter(organization -> !StringUtils.hasText(organizationId) || organizationId.equals(organization.getId()))
                 .map(organizationMapper::toResponse)
                 .toList();
     }

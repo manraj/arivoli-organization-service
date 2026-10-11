@@ -33,6 +33,7 @@ public class OrganizationController {
 
     private final OrganizationService organizationService;
     private final AccessGuard accessGuard;
+    private final ActiveLevelFilter activeLevelFilter;
 
     @PostMapping("/v1/organizations")
     @RequireAccess(
@@ -91,8 +92,14 @@ public class OrganizationController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        String scopedTenant = accessGuard.resolveTenantFilter(tenantId);
-        return ApiResponse.success(organizationService.listScoped(scopedTenant, status, search, page, size));
+        return ApiResponse.success(organizationService.listScoped(
+                activeLevelFilter.tenantId(tenantId),
+                activeLevelFilter.organizationId(null),
+                status,
+                search,
+                page,
+                size
+        ));
     }
 
     @PutMapping("/v1/organizations/{id}")
@@ -141,6 +148,6 @@ public class OrganizationController {
     )
     public ApiResponse<List<OrganizationResponse>> listByTenant(@PathVariable String tenantId) {
         accessGuard.requireTenant(tenantId);
-        return ApiResponse.success(organizationService.listByTenant(tenantId));
+        return ApiResponse.success(organizationService.listByTenant(tenantId, activeLevelFilter.organizationId(null)));
     }
 }

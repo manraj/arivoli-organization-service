@@ -22,10 +22,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -64,6 +68,21 @@ public class OrganizationUnitService {
 
     @Transactional(readOnly = true)
     public PageResponse<OrganizationUnitResponse> list(String organizationId, String tenantId, int page, int size) {
+        return list(organizationId, null, tenantId, page, size);
+    }
+
+    /**
+     * Lists units; when {@code withinUnitId} is set, only that unit and the units beneath it.
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<OrganizationUnitResponse> list(
+            String organizationId,
+            String withinUnitId,
+            String tenantId,
+            int page,
+            int size
+    ) {
+        Set<String> subtreeIds = StringUtils.hasText(withinUnitId) ? subtreeIds(withinUnitId) : null;
         Specification<OrganizationUnitEntity> spec = (root, query, cb) -> {
             var predicates = cb.conjunction();
             if (StringUtils.hasText(organizationId)) {
@@ -71,6 +90,9 @@ public class OrganizationUnitService {
             }
             if (StringUtils.hasText(tenantId)) {
                 predicates = cb.and(predicates, cb.equal(root.get("tenantId"), tenantId));
+            }
+            if (subtreeIds != null) {
+                predicates = cb.and(predicates, subtreeIds.isEmpty() ? cb.disjunction() : root.get("id").in(subtreeIds));
             }
             return predicates;
         };
@@ -92,17 +114,18 @@ public class OrganizationUnitService {
     }
 
     @Transactional(readOnly = true)
-    public List<OrganizationUnitResponse> listByOrganization(String organizationId) {
+    public List<OrganizationUnitResponse> listByOrganization(String organizationId, String withinUnitId) {
         organizationService.requireById(organizationId);
-        return organizationUnitRepository.findByOrganizationId(organizationId).stream()
+        return unitsWithin(organizationId, withinUnitId).stream()
                 .map(organizationUnitMapper::toResponse)
                 .toList();
     }
 
+    /** Unit tree of the organization; rooted at {@code withinUnitId} when set. */
     @Transactional(readOnly = true)
-    public List<OrganizationUnitTreeResponse> tree(String organizationId) {
+    public List<OrganizationUnitTreeResponse> tree(String organizationId, String withinUnitId) {
         organizationService.requireById(organizationId);
-        List<OrganizationUnitEntity> units = organizationUnitRepository.findByOrganizationId(organizationId);
+        List<OrganizationUnitEntity> units = unitsWithin(organizationId, withinUnitId);
 
         Map<String, OrganizationUnitTreeResponse> nodes = new HashMap<>();
         for (OrganizationUnitEntity unit : units) {
@@ -126,6 +149,42 @@ public class OrganizationUnitService {
             }
         }
         return roots;
+    }
+
+    private List<OrganizationUnitEntity> unitsWithin(String organizationId, String withinUnitId) {
+        List<OrganizationUnitEntity> units = organizationUnitRepository.findByOrganizationId(organizationId);
+        if (!StringUtils.hasText(withinUnitId)) {
+            return units;
+        }
+        Set<String> subtree = subtreeIds(units, withinUnitId);
+        return units.stream().filter(unit -> subtree.contains(unit.getId())).toList();
+    }
+
+    private Set<String> subtreeIds(String unitId) {
+        return organizationUnitRepository.findById(unitId)
+                .map(unit -> subtreeIds(organizationUnitRepository.findByOrganizationId(unit.getOrganizationId()), unitId))
+                .orElseGet(Set::of);
+    }
+
+    private static Set<String> subtreeIds(List<OrganizationUnitEntity> organizationUnits, String rootUnitId) {
+        Map<String, List<String>> childrenByParent = new HashMap<>();
+        for (OrganizationUnitEntity unit : organizationUnits) {
+            if (StringUtils.hasText(unit.getParentUnitId())) {
+                childrenByParent.computeIfAbsent(unit.getParentUnitId(), parent -> new ArrayList<>()).add(unit.getId());
+            }
+        }
+        Set<String> subtree = new HashSet<>();
+        if (organizationUnits.stream().noneMatch(unit -> unit.getId().equals(rootUnitId))) {
+            return subtree;
+        }
+        Deque<String> pending = new ArrayDeque<>(List.of(rootUnitId));
+        while (!pending.isEmpty()) {
+            String id = pending.pop();
+            if (subtree.add(id)) {
+                pending.addAll(childrenByParent.getOrDefault(id, List.of()));
+            }
+        }
+        return subtree;
     }
 
     public OrganizationUnitEntity requireById(String id) {

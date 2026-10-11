@@ -30,6 +30,7 @@ public class LocationController {
 
     private final LocationService locationService;
     private final AccessGuard accessGuard;
+    private final ActiveLevelFilter activeLevelFilter;
 
     @PostMapping("/v1/locations")
     @RequireAccess(
@@ -90,8 +91,12 @@ public class LocationController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        String scopedTenant = accessGuard.resolveTenantFilter(tenantId);
-        return ApiResponse.success(locationService.list(organizationId, scopedTenant, page, size));
+        return ApiResponse.success(locationService.list(
+                activeLevelFilter.organizationId(organizationId),
+                activeLevelFilter.tenantId(tenantId),
+                page,
+                size
+        ));
     }
 
     @PutMapping("/v1/locations/{id}")
@@ -132,6 +137,7 @@ public class LocationController {
     )
     public ApiResponse<List<LocationResponse>> listByOrganization(@PathVariable String organizationId) {
         accessGuard.requireOrganization(organizationId);
+        activeLevelFilter.requireWithinActiveOrganization(organizationId);
         return ApiResponse.success(locationService.listByOrganization(organizationId));
     }
 }

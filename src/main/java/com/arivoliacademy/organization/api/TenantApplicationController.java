@@ -32,9 +32,10 @@ public class TenantApplicationController {
     private final TenantApplicationService tenantApplicationService;
     private final AccessGuard accessGuard;
 
+    /** Applications are tenant entitlements (D-9): only the platform owner grants or changes them; tenant admins read. */
     @PostMapping("/v1/tenant-applications")
     @RequireAccess(
-            roles = {PlatformRoles.SUPER_ADMIN, PlatformRoles.TENANT_ADMIN},
+            roles = {PlatformRoles.SUPER_ADMIN},
             permissions = {OrganizationPermissions.ORGANIZATION_APPLICATION_CREATE}
     )
     public ResponseEntity<ApiResponse<TenantApplicationResponse>> create(
@@ -72,15 +73,13 @@ public class TenantApplicationController {
 
     @PatchMapping("/v1/tenant-applications/{id}/status")
     @RequireAccess(
-            roles = {PlatformRoles.SUPER_ADMIN, PlatformRoles.TENANT_ADMIN},
+            roles = {PlatformRoles.SUPER_ADMIN},
             permissions = {OrganizationPermissions.ORGANIZATION_APPLICATION_UPDATE, OrganizationPermissions.ORGANIZATION_APPLICATION_MANAGE}
     )
     public ApiResponse<TenantApplicationResponse> updateStatus(
             @PathVariable String id,
             @Valid @RequestBody PatchTenantApplicationStatusRequest request
     ) {
-        TenantApplicationResponse existing = tenantApplicationService.get(id);
-        accessGuard.requireTenant(existing.getTenantId());
         return ApiResponse.success(tenantApplicationService.updateStatus(id, request));
     }
 
@@ -92,5 +91,15 @@ public class TenantApplicationController {
     public ApiResponse<List<TenantApplicationResponse>> listByTenant(@PathVariable String tenantId) {
         accessGuard.requireTenant(tenantId);
         return ApiResponse.success(tenantApplicationService.listByTenant(tenantId));
+    }
+
+    /**
+     * Any signed-in user of the tenant may learn which applications it has: orchestration gates modules and the
+     * session on this, for store staff as much as for admins, so no role or permission applies.
+     */
+    @GetMapping("/v1/tenants/{tenantId}/applications/enabled")
+    public ApiResponse<List<ApplicationCode>> listEnabledCodes(@PathVariable String tenantId) {
+        accessGuard.requireTenant(tenantId);
+        return ApiResponse.success(tenantApplicationService.listEnabledCodes(tenantId));
     }
 }
